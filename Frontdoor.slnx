@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Frontdoor.Api/Frontdoor.Api.csproj" />
+    <Project Path="src/Frontdoor.Data/Frontdoor.Data.csproj" />
+    <Project Path="src/Frontdoor.Domain/Frontdoor.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Frontdoor.Tests/Frontdoor.Tests.csproj" />
+  </Folder>
+</Solution>

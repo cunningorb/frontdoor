@@ -1,0 +1,20 @@
+# Local development database. `docker compose up -d`, then apply migrations as the migrator:
+#   dotnet ef database update --project src/Frontdoor.Data --connection "Host=localhost;Database=frontdoor;Username=frontdoor_migrator;Password=dev-only"
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: frontdoor
+      POSTGRES_PASSWORD: dev-only # DEV ONLY: superuser password for this laptop database
+    ports: ["5432:5432"]
+    volumes:
+      - frontdoor-db:/var/lib/postgresql/data
+      # Run in name order on the first start only.
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ./db/dev-passwords.sql:/docker-entrypoint-initdb.d/02-dev-passwords.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "frontdoor"]
+      interval: 2s
+      retries: 15
+volumes:
+  frontdoor-db:

@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontdoor design draft</title>
+<meta name="claude:search" content="A design packet for Frontdoor, a front door to GitHub where anyone can submit code they built and owning teams review, fix and publish it. Numbered pages cover the idea, wireframes, process flow, data formats, architecture, decisions, plan, phase 2, a database outline and three related code samples in C#, SQL and TypeScript. Laid out like a consulting brief with navy headings and gold accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=Source+Code+Pro:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a short consultant's discussion draft. Show, don't explain.
+   IDEA: a numbered architecture packet, like the GPM briefs.
+   PICTURE: wireframes of the guided entry, a front/back split, a process flow and an architecture diagram.
+   COLOUR and TYPE: navy headings, blue section heads, gold for decisions, Source Sans 3.
+   LAYOUT: sheets stacked in one column, section links across the top. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef1f5,#0f1720);--sheet:light-dark(#ffffff,#16212d);--ink:light-dark(#1d2733,#e4e9ef);
+ --muted:light-dark(#5d6b7a,#9fb0c2);--navy:light-dark(#17324d,#9cc3ea);--navyfill:#17324d;--blue:light-dark(#2e75b6,#7fb3e6);
+ --pale:light-dark(#e8f0f8,#1f3247);--line:light-dark(#d5dde6,#2b3a4b);--gold:light-dark(#b07d12,#e2b54d);
+ --goldfill:light-dark(#fff4d6,#3a2f12);--red:light-dark(#b03a2e,#ef8a7d);--zebra:light-dark(#f5f7fa,#1a2633);
+ --wf:light-dark(#fbfcfd,#111a24);--wfbox:light-dark(#eef2f6,#1c2836);--green:light-dark(#2e7d4f,#7fd1a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Source Sans 3",Calibri,"Segoe UI",sans-serif;overflow-x:clip}
+html{scroll-padding-top:64px}
+nav{background:var(--sheet);border-bottom:1px solid var(--line);padding:10px max(4vw,14px)}
+nav .scroll{display:flex;gap:6px;overflow-x:auto;white-space:nowrap}
+nav a{flex:none;color:var(--navy);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px;min-height:36px;display:inline-flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--pale);outline:none}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+main{max-width:1040px;margin:0 auto;padding:24px max(3vw,10px) 60px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:clamp(22px,4vw,44px);margin:0 0 28px}
+.run{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:16px}
+.run b{color:var(--navy)}
+.kicker{color:var(--gold);font-weight:700;font-size:14px;margin:0 0 4px}
+h1{font-size:clamp(36px,5vw,50px);line-height:1.05;color:var(--navy);margin:0 0 8px;font-weight:800}
+h2{font-size:clamp(28px,4vw,36px);line-height:1.1;color:var(--navy);margin:0 0 6px;text-wrap:balance;font-weight:800}
+.sub{font-size:19px;color:var(--muted);margin:0 0 20px}
+h3{color:var(--blue);font-size:20px;margin:26px 0 8px;font-weight:700}
+p{margin:0 0 10px;max-width:70ch}
+ul{margin:0 0 10px;padding-left:22px}li{margin:3px 0}
+.note{background:var(--goldfill);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0 6px 6px 0;margin:14px 0}
+.tag{font-size:13px;font-weight:700;color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:15px}
+th{background:var(--navyfill);color:#fff;text-align:left;font-weight:600;padding:8px 12px}
+td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:var(--zebra)}
+td:first-child{font-weight:600}
+.conf{white-space:nowrap;font-weight:700;color:var(--gold)}
+.chev{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chev span{flex:1 1 110px;background:var(--pale);color:var(--navy);font-weight:600;font-size:14.5px;text-align:center;padding:12px 10px;display:flex;align-items:center;justify-content:center;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%)}
+.chev span:first-child{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%);background:var(--navyfill);color:#fff}
+.chev span.end{background:var(--navyfill);color:#fff}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;list-style:none;padding:0;margin:10px 0;counter-reset:s}
+.steps li{counter-increment:s;background:var(--zebra);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-weight:600;color:var(--navy);margin:0}
+.steps li::before{content:counter(s) ". ";color:var(--gold)}
+.steps a{color:inherit;text-decoration:none}.steps a:hover{text-decoration:underline}
+figure{margin:14px 0}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:5px;border-radius:2px}
+pre{background:#13283d;color:#dfe9f3;font:12.5px/1.5 "Source Code Pro",Consolas,monospace;padding:12px;border-radius:6px;overflow-x:auto;margin:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.panel{border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--zebra)}
+.panel b{display:block;color:var(--navy);font-size:15px;margin-bottom:6px}
+.panel.gold pre{background:#4a3a10;color:#fbefcf}
+.stackp{display:grid;gap:14px}
+.panel .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.panel .ph b{margin:0}.panel .ph p{font-size:14px;color:var(--muted);margin:2px 0 0}
+.copy{flex:none;font:600 13px "Source Sans 3",sans-serif;color:var(--navy);background:var(--sheet);border:1px solid var(--line);border-radius:5px;padding:0 12px;min-height:36px;cursor:pointer}
+.copy:hover,.copy:focus-visible{background:var(--pale);outline:2px solid var(--blue);outline-offset:1px}
+.code pre{max-height:560px;overflow:auto}
+pre .flag{background:rgba(226,181,77,.25);color:#fbefcf;border-radius:2px}
+/* wireframes */
+.wf{border:1.5px solid var(--line);border-radius:10px;background:var(--wf);overflow:hidden;font-size:14px}
+.wf .bar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--zebra);border-bottom:1px solid var(--line)}
+.wf .bar i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.wf .bar span{margin-left:8px;font-size:12px;color:var(--muted);background:var(--wf);border:1px solid var(--line);border-radius:10px;padding:1px 10px}
+.wf .in{padding:16px}
+.wf h5{margin:0 0 4px;font-size:17px;color:var(--navy)}
+.wf .hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+.prog{display:flex;gap:4px;margin:0 0 12px}.prog i{flex:1;height:5px;border-radius:3px;background:var(--line)}.prog i.on{background:var(--blue)}
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.door{border:1.5px dashed var(--line);border-radius:8px;padding:12px 8px;text-align:center;background:var(--wfbox)}
+.door svg{width:30px;height:30px;color:var(--navy);display:block;margin:0 auto 6px}
+.door b{display:block;font-size:13.5px;color:var(--navy)}.door small{color:var(--muted);font-size:12px}
+.door.sel{border:2px solid var(--blue)}
+.fld{margin:0 0 10px}.fld label{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.box{border:1px solid var(--line);border-radius:5px;background:var(--wf);height:32px}.box.tall{height:52px}
+.seg{display:flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}.seg span{flex:1;text-align:center;font-size:12px;padding:6px 2px;border-right:1px solid var(--line)}.seg span:last-child{border:0}.seg .on{background:var(--pale);font-weight:700;color:var(--navy)}
+.btn{display:inline-block;background:var(--navyfill);color:#fff;border-radius:5px;padding:7px 14px;font-weight:600;font-size:13px}
+.btn.ghost{background:none;color:var(--navy);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{list-style:none;padding:0;margin:0 0 10px}.chk li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.chk b{width:16px;flex:none;text-align:center}.ok{color:var(--green)}.run2{color:var(--blue)}.wait{color:var(--muted)}
+.chk small{margin-left:auto;color:var(--muted)}
+.verd{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:8px 0 10px}
+.verd b{font-weight:700}.y{color:var(--green)}.p{color:var(--gold)}.n{color:var(--red)}.u{color:var(--muted)}
+.next{background:var(--pale);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.tog{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}.tog i{width:26px;height:14px;border-radius:8px;background:var(--line);display:inline-block}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.4fr);gap:10px;align-items:stretch}
+.split .side{border-radius:8px;padding:14px}
+.split .front{background:var(--pale)}.split .back{background:var(--navyfill);color:#dfe9f3}
+.split h4{margin:0 0 8px;font-size:15px}.split .front h4{color:var(--navy)}.split .back h4{color:#fff}
+.split ol,.split ul{margin:0;padding-left:20px;font-size:14.5px}
+.split .mid{display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:26px;font-weight:700}
+.foot{text-align:center;font-size:13px;color:var(--muted);margin-top:22px}
+a{color:var(--blue)}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:600}.stack td:empty{display:none}.chev span{flex-basis:100%;clip-path:none!important}.split{grid-template-columns:1fr}.split .mid{transform:rotate(90deg);height:24px}.doors{grid-template-columns:1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav><div class="scroll">
+<a href="#start">Start</a><a href="#idea">01 Idea</a><a href="#experience">02 Experience</a><a href="#flow">03 Process flow</a><a href="#data">04 Data</a><a href="#architecture">05 Architecture</a><a href="#decisions">06 Decisions</a><a href="#plan">07 Plan and questions</a><a href="#phase2">08 Phase 2</a><a href="#code">Code sample</a>
+</div></nav>
+<main>
+
+<section class="sheet" id="start">
+<div class="run"><span><b>FRONTDOOR DESIGN</b></span><span>Discussion draft | December 2026 | Micah Mangin</span></div>
+<p class="kicker">FRONTDOOR / DESIGN PACKET</p>
+<h1>Frontdoor</h1>
+<p class="sub">One place for anyone to submit what they've built, and for the owning team to review it and get it published.</p>
+<div class="note"><b>First draft.</b> It is based on a one-paragraph brief, with no user interviews yet. My guesses are labelled as guesses, and the open questions are collected on page 07.</div>
+<h3>How I work</h3>
+<ol class="steps">
+<li><a href="#idea">Restate the problem</a></li>
+<li><a href="#plan">List the questions</a></li>
+<li><a href="#experience">Design the experience</a></li>
+<li><a href="#flow">Map the process</a></li>
+<li><a href="#data">Design the data</a></li>
+<li><a href="#architecture">Design the architecture</a></li>
+<li><a href="#decisions">Record decisions</a></li>
+<li><a href="#plan">Plan in small steps</a></li>
+</ol>
+<p class="tag">Clean-room design. It uses public knowledge only and no employer, client or vendor material.</p>
+</section>
+
+<section class="sheet" id="idea">
+<div class="run"><span><b>FRONTDOOR DESIGN | 01</b></span><span>Discussion draft</span></div>
+<p class="kicker">FRONTDOOR / BRIEF</p>
+<h2>The Idea</h2>
+<p class="sub">You built something with Claude. Frontdoor gets it published.</p>
+<p>People in sales and leadership are building their own tools with Claude, such as a pricing calculator, a pipeline dashboard or a proposal drafter. Frontdoor is where you send them to be shared with everyone who needs them.</p>
+<h3>What happens after you submit</h3>
+<table class="stack"><thead><tr><th>Step</th><th>What happens</th><th>Who does it</th></tr></thead><tbody>
+<tr><td>1. Submit</td><td>Upload your files or paste a link, then answer three questions</td><td>You</td></tr>
+<tr><td>2. Checks</td><td>We check that it works and is safe to share</td><td>Frontdoor, automatically</td></tr>
+<tr><td>3. Review</td><td>A person on the owning team reviews every submission and decides what happens next</td><td>A person on the owning team</td></tr>
+<tr><td>4. Fixes</td><td>If anything needs fixing, the owning team fixes it. Any change to how it looks or works comes to you to approve first.</td><td>The owning team, with your sign-off</td></tr>
+<tr><td>5. Published</td><td>It's published, and you're told</td><td>The owning team</td></tr>
+</tbody></table>
+<div class="chev"><span>Submit</span><span>Checks</span><span>Review</span><span>Fixes, with your sign-off</span><span class="end">Published</span></div>
+<h3>What to expect</h3>
+<ul>
+<li>You don't need to know anything about code.</li>
+<li>You can see where your submission is at any time, on the Frontdoor site or by asking Claude, and you get an email when it moves.</li>
+<li>If something needs fixing, the owning team does it. You're only asked to approve changes to how it looks or works, explained in plain words.</li>
+<li>A person reviews every submission before it's published. That takes longer than an automatic check, so allow time for it.</li>
+</ul>
+<p><b>For the owning team:</b> every submission reaches you already checked, in one queue, so you can decide what to look at first and what to do with it. Nothing is published without your approval. You make any fixes, and get the submitter's sign-off on any change to the design.</p>
+</section>
+
+<section class="sheet" id="experience">
+<div class="run"><span><b>FRONTDOOR DESIGN | 02</b></span><span>Discussion draft</span></div>
+<p class="kicker">FRONTDOOR / USER EXPERIENCE</p>
+<h2>The Experience</h2>
+<p class="sub">Simple at the front. Powerful behind it.</p>
+
+<div class="split">
+<div class="side front"><h4>What the person does</h4><ol><li>Submits what they built</li><li>Answers three questions</li><li>Sees where it is</li><li>Approves any design changes, then sees it published</li></ol></div>
+<div class="mid">→</div>
+<div class="side back"><h4>What runs behind it</h4><ul><li>Leave out passwords and keys</li><li>Store it where the owning team keeps code</li><li>Try it out in a safe, separate space</li><li>Check for risks</li><li>Get a second opinion from AI</li><li>Add it to the owning team's queue for a person to review</li><li>The owning team fixes what's needed</li><li>Tell you what happens next</li></ul></div>
+</div>
+
+<h3>Three ways in</h3>
+<p>People arrive with different things. Every route ends at the same three questions.</p>
+
+<div class="grid2">
+<div>
+<div class="wf"><div class="bar"><i></i><i></i><i></i><span>frontdoor / new</span></div><div class="in">
+<h5>Submit something you built</h5><p class="hint">Choose whatever you have.</p>
+<div class="doors">
+<div class="door"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h6l2 2h10v10H3z"/></svg><b>A folder or zip</b><small>Drag it here</small></div>
+<div class="door"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><b>A GitHub link</b><small>Paste it</small></div>
+<div class="door sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg><b>From Claude</b><small>Ask Claude to submit it</small></div>
+</div>
+<div class="panel" style="margin-top:12px"><b>Paste this into the Claude chat where you built it</b><pre>Submit what we built to Frontdoor.
+Help me answer its three questions.</pre><div class="row" style="margin-top:8px"><span class="btn ghost">Copy</span></div></div>
+</div></div>
+<figcaption>Screen 1. One screen with three ways in. Asking Claude to submit it is the easiest route for most people. It uses the Frontdoor connector in Claude, which can also tell you where your submission is, add your comments, and approve changes once you confirm them.</figcaption>
+</div>
+
+<div>
+<div class="wf"><div class="bar"><i></i><i></i><i></i><span>frontdoor / new / about</span></div><div class="in">
+<div class="prog"><i class="on"></i><i class="on"></i><i></i></div>
+<h5>Tell us three things</h5><p class="hint">We work out the rest ourselves.</p>
+<div class="fld"><label>What should it do?</label><div class="box tall"></div></div>
+<div class="fld"><label>Who is it for?</label><div class="box"></div></div>
+<div class="fld"><label>Does it use client information?</label><div class="seg"><span>No</span><span>Internal only</span><span class="on">Client information</span><span>Highly sensitive</span></div></div>
+<div class="row"><span class="btn">Check it</span></div>
+</div></div>
+<figcaption>Screen 2. Only what we can't work out ourselves. The last answer decides whether AI may look at it.</figcaption>
+</div>
+
+<div>
+<div class="wf"><div class="bar"><i></i><i></i><i></i><span>frontdoor / expense-reconciler</span></div><div class="in">
+<div class="prog"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+<h5>Checking your project</h5><p class="hint">You can close this page. We will email you when it is done.</p>
+<ul class="chk">
+<li><b class="ok">✓</b>Received <small>2 password files left out</small></li>
+<li><b class="ok">✓</b>Looked it over</li>
+<li><b class="ok">✓</b>Checked for risks <small>1 problem</small></li>
+<li><b class="run2">◐</b>Trying it out</li>
+<li><b class="wait">○</b>Checking it does what you said</li>
+<li><b class="wait">○</b>Second opinion</li>
+<li><b class="wait">○</b>Review by a person <small>owning team</small></li>
+</ul>
+</div></div>
+<figcaption>Screen 3. Progress in plain words while the work runs. Results appear as soon as each check finishes.</figcaption>
+</div>
+
+<div>
+<div class="wf"><div class="bar"><i></i><i></i><i></i><span>frontdoor / expense-reconciler</span></div><div class="in">
+<div class="row" style="justify-content:space-between"><h5>Being fixed: 1 change needs your OK</h5><span class="tog"><i></i>Technical detail</span></div>
+<p class="hint">Expense Reconciler · received 3 Dec 2026</p>
+<div class="verd">
+<b class="y">Yes</b><span>Works</span>
+<b class="p">Fixing</b><span>Being fixed: a password was written into it. The owning team is removing it.</span>
+<b class="n">Your OK</b><span>Needs your OK: the owning team wants to change the rounding to match your rule.</span>
+<b class="u">Not yet</b><span>Published: waiting for the owning team</span>
+</div>
+<div class="next"><b>Next step:</b> approve the rounding change, here or by asking Claude. The owning team handles the rest.</div>
+<div class="row"><span class="btn">Approve change</span><span class="btn ghost">Ask a question</span><span class="btn ghost">Share</span></div>
+</div></div>
+<figcaption>Screen 4. One screen, with the answer first. "Technical detail" reveals logs, commit IDs and raw results for engineers on the same page.</figcaption>
+</div>
+</div>
+
+<h3>One site, two kinds of visitor</h3>
+<table class="stack"><thead><tr><th></th><th>Non-technical visitor</th><th>Technical visitor</th></tr></thead><tbody>
+<tr><td>Gets in by</td><td>Claude, files or a link</td><td>Link, terminal command, or AI assistant</td></tr>
+<tr><td>Sees</td><td>Where it is, changes to approve, and when it's published</td><td>The same screen, plus technical detail when they switch it on</td></tr>
+<tr><td>Gives feedback</td><td>A comment box or Claude, with no GitHub account needed</td><td>GitHub issues and checks, as usual</td></tr>
+</tbody></table>
+</section>
+
+<section class="sheet" id="flow">
+<div class="run"><span><b>FRONTDOOR DESIGN | 03</b></span><span>Discussion draft | Technical</span></div>
+<p class="kicker">FRONTDOOR / PROCESS FLOW</p>
+<h2>Process Flow</h2>
+<p class="sub">From arrival to decision, including the exceptions</p>
+<figure>
+<svg viewBox="0 0 1160 500" role="img" aria-label="A project is pinned, checked, reviewed by AI where allowed, and scored. A person on the owning team reviews every submission and decides; feedback becomes GitHub issues, the owning team fixes what's needed, the submitter signs off on design changes, the new version is checked again, and approved submissions are published.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e75b6"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b03a2e"/></marker></defs>
+<g font-family="Source Sans 3, Calibri, sans-serif" font-size="13" text-anchor="middle">
+<rect x="17" y="45" width="116" height="50" rx="6" fill="#17324d"/><text x="75" y="75" fill="#fff" font-weight="600">Project arrives</text>
+<polygon points="215,32 273,70 215,108 157,70" fill="#fff4d6" stroke="#c8961e" stroke-width="1.5"/><text x="215" y="66" fill="#5a4206" font-weight="600">Already on</text><text x="215" y="81" fill="#5a4206" font-weight="600">GitHub?</text>
+<rect x="297" y="45" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="355" y="75" fill="#17324d" font-weight="600">Pin the version</text>
+<rect x="437" y="45" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="495" y="67" fill="#17324d" font-weight="600">Automated</text><text x="495" y="83" fill="#17324d" font-weight="600">checks</text>
+<polygon points="640,28 700,70 640,112 580,70" fill="#fff4d6" stroke="#c8961e" stroke-width="1.5"/><text x="640" y="62" fill="#5a4206" font-weight="600">Sensitivity</text><text x="640" y="77" fill="#5a4206" font-weight="600">allows AI</text><text x="640" y="92" fill="#5a4206" font-weight="600">review?</text>
+<rect x="727" y="45" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="785" y="75" fill="#17324d" font-weight="600">AI review</text>
+<polygon points="930,30 988,70 930,110 872,70" fill="#fff4d6" stroke="#c8961e" stroke-width="1.5"/><text x="930" y="66" fill="#5a4206" font-weight="600">Two reviewers</text><text x="930" y="81" fill="#5a4206" font-weight="600">agree?</text>
+<rect x="1017" y="45" width="126" height="50" rx="6" fill="#17324d"/><text x="1080" y="67" fill="#fff" font-weight="600">Scorecard and</text><text x="1080" y="83" fill="#fff" font-weight="600">next step</text>
+<g stroke="#2e75b6" stroke-width="1.8" fill="none" marker-end="url(#ah)">
+<line x1="133" y1="70" x2="155" y2="70"/><line x1="273" y1="70" x2="295" y2="70"/><line x1="413" y1="70" x2="435" y2="70"/><line x1="553" y1="70" x2="578" y2="70"/><line x1="700" y1="70" x2="725" y2="70"/><line x1="843" y1="70" x2="870" y2="70"/><line x1="988" y1="70" x2="1015" y2="70"/>
+</g>
+<g font-size="11.5" fill="#2e75b6" font-weight="700"><text x="284" y="62">yes</text><text x="712" y="62">yes</text><text x="1001" y="62">yes</text></g>
+<rect x="157" y="165" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="215" y="187" fill="#17324d" font-weight="600">Create private</text><text x="215" y="203" fill="#17324d" font-weight="600">repository</text>
+<rect x="582" y="165" width="116" height="50" rx="6" fill="#fdecea" stroke="#b03a2e"/><text x="640" y="187" fill="#7a2318" font-weight="600">Skip AI and</text><text x="640" y="203" fill="#7a2318" font-weight="600">say why</text>
+<rect x="872" y="165" width="116" height="50" rx="6" fill="#fdecea" stroke="#b03a2e"/><text x="930" y="187" fill="#7a2318" font-weight="600">Show as</text><text x="930" y="203" fill="#7a2318" font-weight="600">"worth a look"</text>
+<g stroke-width="1.8" fill="none">
+<line x1="215" y1="108" x2="215" y2="163" stroke="#2e75b6" marker-end="url(#ah)"/>
+<polyline points="273,190 355,190 355,97" stroke="#2e75b6" marker-end="url(#ah)"/>
+<line x1="640" y1="112" x2="640" y2="163" stroke="#b03a2e" marker-end="url(#ar)"/>
+<polyline points="640,215 640,240 1110,240 1110,97" stroke="#b03a2e" marker-end="url(#ar)"/>
+<line x1="930" y1="110" x2="930" y2="163" stroke="#b03a2e" marker-end="url(#ar)"/>
+<polyline points="988,190 1050,190 1050,97" stroke="#b03a2e" marker-end="url(#ar)"/>
+</g>
+<g font-size="11.5" font-weight="700"><text x="228" y="140" fill="#2e75b6">no</text><text x="652" y="140" fill="#b03a2e">no</text><text x="958" y="140" fill="#b03a2e">only one</text></g>
+<rect x="1017" y="300" width="126" height="50" rx="6" fill="#17324d"/><text x="1080" y="322" fill="#fff" font-weight="600">Person reviews</text><text x="1080" y="338" fill="#fff" font-weight="600">and decides</text>
+<rect x="727" y="300" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="785" y="322" fill="#17324d" font-weight="600">Feedback becomes</text><text x="785" y="338" fill="#17324d" font-weight="600">a GitHub issue</text>
+<rect x="437" y="300" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="495" y="322" fill="#17324d" font-weight="600">Owning team</text><text x="495" y="338" fill="#17324d" font-weight="600">fixes</text>
+<rect x="297" y="300" width="116" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="355" y="322" fill="#17324d" font-weight="600">Submitter signs</text><text x="355" y="338" fill="#17324d" font-weight="600">off on design</text>
+<rect x="1017" y="425" width="126" height="50" rx="6" fill="#17324d"/><text x="1080" y="455" fill="#fff" font-weight="600">Published</text>
+<g stroke="#2e75b6" stroke-width="1.8" fill="none" marker-end="url(#ah)">
+<line x1="1080" y1="95" x2="1080" y2="298"/>
+<line x1="1017" y1="325" x2="845" y2="325"/>
+<line x1="727" y1="325" x2="555" y2="325"/>
+<line x1="437" y1="325" x2="415" y2="325"/>
+<line x1="385" y1="300" x2="385" y2="97"/>
+<line x1="1080" y1="350" x2="1080" y2="423"/>
+</g>
+<g font-size="11.5" fill="#2e75b6" font-weight="700">
+<text x="1094" y="280" text-anchor="start">every one</text><text x="931" y="317">comments</text><text x="640" y="317">assigned</text><text x="393" y="270" text-anchor="start">checked again</text><text x="1094" y="395" text-anchor="start">approves</text>
+</g>
+</g>
+</svg>
+<figcaption>Every exception still reaches the scorecard, so anything skipped or uncertain is stated on it.</figcaption>
+<div class="legend"><span><i style="background:#17324d"></i>Start or outcome</span><span><i style="background:#e8f0f8;border:1px solid #2e75b6"></i>Processing</span><span><i style="background:#fff4d6;border:1px solid #c8961e"></i>Rule or decision</span><span><i style="background:#fdecea;border:1px solid #b03a2e"></i>Exception</span></div>
+</figure>
+</section>
+
+<section class="sheet" id="data">
+<div class="run"><span><b>FRONTDOOR DESIGN | 04</b></span><span>Discussion draft | Technical</span></div>
+<p class="kicker">FRONTDOOR / DATA DESIGN</p>
+<h2>Data</h2>
+<p class="sub">Standard formats from end to end, so every tool and reviewer fits in without custom glue</p>
+<h3>Formats it borrows</h3>
+<table class="stack"><thead><tr><th>Standard</th><th>Used for</th><th>Why it fits</th></tr></thead><tbody>
+<tr><td>SARIF 2.1.0 (OASIS)</td><td>Findings from scanners and AI reviewers</td><td>Most scanners already output it and GitHub reads it. Its <code>kind</code> field has a <code>review</code> value, which marks AI findings as advice.</td></tr>
+<tr><td>GitHub Check Runs</td><td>One pass/fail result per scorecard row, tied to the exact commit</td><td>Its <code>conclusion</code> values include <code>action_required</code>, which fits the submitter's sign-off</td></tr>
+<tr><td>OpenSSF Scorecard</td><td>The pattern for each check: name, result, reason, link to evidence</td><td>The common shape for "a verdict with its reason"</td></tr>
+<tr><td>in-toto Statement v1</td><td>A signed record per version, tied to the commit's fingerprint</td><td>States what was judged, under which rules, by whom and when. Modelled on SLSA verification summaries.</td></tr>
+<tr><td>GitHub pull request reviews</td><td>The human review</td><td><code>APPROVED</code> and <code>CHANGES_REQUESTED</code>, linked to a named person</td></tr>
+</tbody></table>
+<h3>The three records</h3>
+<div class="stackp">
+<div class="panel"><div class="ph"><div><b>1 · Findings (SARIF 2.1.0)</b><p>Scanners and AI reviewers write the same format. <code>kind</code> separates facts (<code>fail</code>) from advice (<code>review</code>).</p></div><button class="copy" type="button">Copy</button></div><pre>{ "version": "2.1.0",
+  "runs": [
+    { "tool": { "driver": { "name": "gitleaks" } },
+      "results": [{
+        "ruleId": "generic-password",
+        "kind": "fail", "level": "error",
+        "message": { "text": "Password written into the app" },
+        "locations": [{ "physicalLocation": {
+          "artifactLocation": { "uri": "app/config.js" },
+          "region": { "startLine": 12 } } }],
+        "partialFingerprints": { "secretHash/v1": "c41e…" } }] },
+    { "tool": { "driver": { "name": "crosscheck" } },
+      "results": [{
+        "ruleId": "intent-mismatch",
+        "kind": "review", "level": "warning",
+        "message": { "text": "Rounds up; stated rule rounds down" },
+        "locations": [{ "physicalLocation": {
+          "artifactLocation": { "uri": "app/price.js" },
+          "region": { "startLine": 40 } } }],
+        "properties": { "frontdoor/agreedBy": 2 } }] } ] }</pre></div>
+<div class="panel"><div class="ph"><div><b>2 · Scorecard rows (GitHub Check Runs)</b><p>Each scorecard row is one check run on the exact commit. SARIF findings become its annotations.</p></div><button class="copy" type="button">Copy</button></div><pre>{ "name": "frontdoor/safe-to-share",
+  "head_sha": "9f2c4e1",
+  "status": "completed",
+  "conclusion": "failure",
+  "details_url": "https://frontdoor…/discount-approver/v3",
+  "output": {
+    "title": "A password is written into it",
+    "summary": "1 secret found. Being fixed by the owning team.",
+    "annotations": [{
+      "path": "app/config.js",
+      "start_line": 12, "end_line": 12,
+      "annotation_level": "failure",
+      "message": "Password written into the app" }] } }</pre></div>
+<div class="panel gold"><div class="ph"><div><b>3 · Decision record (in-toto Statement v1)</b><p>One signed record per version, never edited. It ties the checks and the human decisions to the commit's fingerprint.</p></div><button class="copy" type="button">Copy</button></div><pre>{ "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{ "name": "discount-approver",
+    "digest": { "gitCommit": "9f2c4e1…" } }],
+  "predicateType": "https://frontdoor…/review/v1",
+  "predicate": {
+    "verifier": { "id": "https://frontdoor…/checks" },
+    "policy": { "uri": "https://frontdoor…/policy/v1" },
+    "timeVerified": "2026-12-03T14:02:00Z",
+    "checks": { "works": "success",
+      "safe-to-share": "failure",
+      "does-what-you-said": "neutral" },
+    "humanReview": { "state": "CHANGES_REQUESTED",
+      "by": "owning-team/reviewer" },
+    "submitterSignOff": { "state": "action_required",
+      "change": "Rounding to match stated rule" } } }</pre></div>
+</div>
+<p class="tag" style="margin-top:8px">Illustrative data. <code>frontdoor…</code> stands for whatever domain Frontdoor runs on. The predicate type is Frontdoor's own, modelled on SLSA verification summaries, which require build-level fields that do not apply here.</p>
+
+<h3>Plain words for standard values</h3>
+<table class="stack"><thead><tr><th>Check run conclusion</th><th>What the submitter sees</th></tr></thead><tbody>
+<tr><td><code>success</code></td><td>Yes</td></tr>
+<tr><td><code>failure</code></td><td>No, being fixed</td></tr>
+<tr><td><code>neutral</code> (AI advice)</td><td>Worth a look</td></tr>
+<tr><td><code>action_required</code></td><td>Needs your OK</td></tr>
+<tr><td><code>skipped</code></td><td>Not checked, and why</td></tr>
+</tbody></table>
+
+<h3>Schema decisions</h3>
+<table class="stack"><thead><tr><th>Decision</th><th>Why</th></tr></thead><tbody>
+<tr><td>Findings use SARIF 2.1.0</td><td>Most scanners already output it and GitHub reads it. A new tool needs no custom adapter.</td></tr>
+<tr><td>AI findings are SARIF <code>kind: review</code></td><td>Advice can never be read as a fact, and the format itself says it needs a person.</td></tr>
+<tr><td>One check run per scorecard row</td><td>Developers see the same verdicts in GitHub that the submitter sees in Frontdoor.</td></tr>
+<tr><td>Human review is a pull request review</td><td>The approval is GitHub's own record, tied to a named person.</td></tr>
+<tr><td>Submitter sign-off is an <code>action_required</code> check</td><td>It blocks publishing until they confirm, using a state GitHub already has.</td></tr>
+<tr><td>The decision record is a signed in-toto statement</td><td>It is tied to the exact commit and cannot be edited. A new version gets a new statement, so history stays honest.</td></tr>
+<tr><td>Secret values are never stored</td><td>Only a hashed fingerprint (<code>partialFingerprints</code>) and the location.</td></tr>
+</tbody></table>
+
+<h3>Where records live</h3>
+<table class="stack"><thead><tr><th>In GitHub</th><th>In Frontdoor's small database</th></tr></thead><tbody>
+<tr><td>Code and versions, scorecard rows (check runs), feedback (issues), human review (pull request reviews), decision records (attestations), large SARIF files (code scanning)</td><td>Guest accounts, submitter sign-offs, scoring rules, an audit log of where code was sent</td></tr>
+</tbody></table>
+<p class="tag">GitHub accepts at most 50 annotations per request, so large SARIF files go to code scanning and the check run links to them.</p>
+</section>
+
+<section class="sheet" id="architecture">
+<div class="run"><span><b>FRONTDOOR DESIGN | 05</b></span><span>Discussion draft | Technical</span></div>
+<p class="kicker">FRONTDOOR / ARCHITECTURE</p>
+<h2>Architecture</h2>
+<p class="sub">A simple front end over a pipeline of powerful tools</p>
+<figure>
+<svg viewBox="0 0 1100 560" role="img" aria-label="People enter through the web app, through Claude using the Frontdoor MCP server, or through a command line. Both feed the API, which writes to GitHub and queues work. Untrusted code runs only in a sealed sandbox. AI reviewers are reached only through a gateway that checks sensitivity.">
+<defs><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e75b6"/></marker></defs>
+<g font-family="Source Sans 3, Calibri, sans-serif" font-size="13" text-anchor="middle">
+<rect x="30" y="100" width="800" height="320" rx="10" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/>
+<text x="48" y="408" text-anchor="start" font-weight="700" fill="currentColor">Frontdoor</text>
+<rect x="60" y="20" width="190" height="50" rx="6" fill="#17324d"/><text x="155" y="42" fill="#fff" font-weight="600">Claude and</text><text x="155" y="58" fill="#fff" font-weight="600">developers</text>
+<rect x="290" y="20" width="150" height="50" rx="6" fill="#17324d"/><text x="365" y="42" fill="#fff" font-weight="600">Anyone</text><text x="365" y="58" fill="#fff" font-size="11.5">browser and email</text>
+<rect x="60" y="240" width="190" height="54" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="155" y="263" fill="#17324d" font-weight="600">Frontdoor MCP</text><text x="155" y="279" fill="#17324d" font-weight="600">server and CLI</text>
+<rect x="290" y="135" width="150" height="54" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="365" y="158" fill="#17324d" font-weight="600">Web app</text><text x="365" y="174" fill="#17324d" font-size="11.5">guided steps</text>
+<rect x="470" y="135" width="140" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="540" y="165" fill="#17324d" font-weight="600">Notifier</text>
+<rect x="290" y="240" width="150" height="54" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="365" y="263" fill="#17324d" font-weight="600">API</text><text x="365" y="279" fill="#17324d" font-size="11.5">only writer to GitHub</text>
+<rect x="470" y="240" width="140" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="540" y="270" fill="#17324d" font-weight="600">Job queue</text>
+<rect x="470" y="350" width="140" height="50" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="540" y="372" fill="#17324d" font-weight="600">Database</text><text x="540" y="388" fill="#17324d" font-size="11.5">small</text>
+<rect x="640" y="140" width="175" height="95" rx="8" fill="#fdecea" fill-opacity=".5" stroke="#b03a2e" stroke-dasharray="5 4"/>
+<text x="727" y="157" fill="#b03a2e" font-size="11.5" font-weight="700">sealed: no secrets</text>
+<rect x="652" y="168" width="150" height="54" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="727" y="191" fill="#17324d" font-weight="600">Check runners</text><text x="727" y="207" fill="#17324d" font-size="11.5">untrusted code</text>
+<rect x="652" y="300" width="150" height="54" rx="6" fill="#e8f0f8" stroke="#2e75b6"/><text x="727" y="323" fill="#17324d" font-weight="600">Reviewer gateway</text><text x="727" y="339" fill="#17324d" font-size="11.5">checks sensitivity</text>
+<rect x="890" y="300" width="190" height="54" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="985" y="323" fill="currentColor" font-weight="600">AI reviewers</text><text x="985" y="339" fill="currentColor" font-size="11.5">e.g. crosscheck</text>
+<rect x="290" y="480" width="330" height="54" rx="6" fill="#17324d"/><text x="455" y="503" fill="#fff" font-weight="600">GitHub</text><text x="455" y="519" fill="#fff" font-size="11.5">repositories, issues, checks, pull requests</text>
+<g stroke="#2e75b6" stroke-width="1.8" fill="none" marker-end="url(#ab)">
+<line x1="155" y1="70" x2="155" y2="238"/>
+<line x1="250" y1="267" x2="288" y2="267"/>
+<line x1="365" y1="70" x2="365" y2="133"/>
+<line x1="510" y1="135" x2="442" y2="68"/>
+<line x1="365" y1="189" x2="365" y2="238"/>
+<line x1="440" y1="265" x2="468" y2="265"/>
+<line x1="420" y1="294" x2="482" y2="348"/>
+<line x1="610" y1="255" x2="650" y2="212"/>
+<line x1="610" y1="275" x2="650" y2="318"/>
+<line x1="802" y1="327" x2="888" y2="327"/>
+<line x1="340" y1="294" x2="340" y2="478"/>
+<line x1="395" y1="478" x2="395" y2="296"/>
+<line x1="440" y1="250" x2="490" y2="187"/>
+</g>
+<g font-size="11.5" fill="#2e75b6" font-weight="700">
+<text x="167" y="208" text-anchor="start">submit, status,</text><text x="167" y="222" text-anchor="start">comment, approve</text>
+<text x="378" y="106" text-anchor="start">uses</text>
+<text x="500" y="92" text-anchor="start">email</text>
+<text x="333" y="390" text-anchor="end">reads, writes</text>
+<text x="402" y="440" text-anchor="start">events</text>
+<text x="616" y="222" text-anchor="start">build, test, scan</text>
+<text x="616" y="312" text-anchor="start">review</text>
+<text x="845" y="318">if allowed</text>
+</g>
+</g>
+</svg>
+<figcaption>Two front doors lead into one API. Only the API writes to GitHub, only the gateway reaches AI reviewers, and untrusted code stays in the sandbox.</figcaption>
+</figure>
+
+<table class="stack"><thead><tr><th>Part</th><th>Job</th></tr></thead><tbody>
+<tr><td>Web app</td><td>The guided steps, the scorecard, feedback and the review queue. Live progress while checks run.</td></tr>
+<tr><td>Frontdoor MCP server</td><td>A custom connector for Claude with four tools: submit, check status, add a comment, and approve a design change. Approve only runs after Claude has shown the person the change and they have confirmed it. It acts as the signed-in person, so it only sees their own submissions. Strips secrets before upload.</td></tr>
+<tr><td>CLI</td><td>For developers who submit from a terminal.</td></tr>
+<tr><td>Check runners</td><td>Throwaway sandboxes with no secrets and limited network access.</td></tr>
+<tr><td>Reviewer gateway</td><td>One interface for any AI reviewer. Enforces sensitivity and cost limits, and compares reviewers.</td></tr>
+</tbody></table>
+<h3>Stack</h3>
+<table class="stack"><thead><tr><th>Layer</th><th>Choice</th><th>Why</th></tr></thead><tbody>
+<tr><td>API and workers</td><td>ASP.NET Core on .NET 10 (LTS)</td><td>Strong typing for the submission lifecycle, mature background workers, and first-party libraries for every format here: the MCP C# SDK, Octokit.NET for GitHub and the Sarif.Sdk package for SARIF.</td></tr>
+<tr><td>Web app</td><td>React with TypeScript</td><td>Components suit the scorecard and the guided steps. A typed client generated from the API's OpenAPI description keeps the front and back ends in step.</td></tr>
+<tr><td>Database</td><td>PostgreSQL through EF Core (SQL Server works the same way)</td><td>The data is small and relational. Row versions stop two reviewers approving the same version at once.</td></tr>
+<tr><td>Queue</td><td>A managed queue, such as Azure Service Bus or Amazon SQS</td><td>Retries and a dead-letter queue for checks that fail to run, with nothing to operate.</td></tr>
+<tr><td>Check runners</td><td>Short-lived containers, one per check, with no credentials and outbound network blocked</td><td>Untrusted code never touches a machine that holds secrets, and each run starts clean.</td></tr>
+<tr><td>GitHub access</td><td>A GitHub App</td><td>Only GitHub Apps can write check runs. Permissions are scoped per repository, with no personal tokens.</td></tr>
+<tr><td>Claude connector</td><td>MCP server built with the official C# SDK, in the same solution</td><td>Shares the API's code and rules. Users sign in through OAuth, so it acts as them and sees only their submissions.</td></tr>
+<tr><td>Scanners</td><td>Gitleaks (secrets), OSV-Scanner (vulnerable dependencies), Semgrep Community Edition (risky code patterns)</td><td>Open source, widely used, and all write SARIF, so no adapters are needed.</td></tr>
+<tr><td>Decision records</td><td>GitHub artifact attestations</td><td>Signs in-toto statements with Sigstore and stores them next to the code.</td></tr>
+<tr><td>Sign-in</td><td>OpenID Connect with the existing identity provider</td><td>Submitters use their usual work account. No new passwords.</td></tr>
+<tr><td>Monitoring</td><td>OpenTelemetry</td><td>One standard for logs, traces and metrics, whatever monitoring tool is already in place.</td></tr>
+</tbody></table>
+</section>
+
+<section class="sheet" id="decisions">
+<div class="run"><span><b>FRONTDOOR DESIGN | 06</b></span><span>Discussion draft | Technical</span></div>
+<p class="kicker">FRONTDOOR / ARCHITECTURE DECISIONS</p>
+<h2>Decisions</h2>
+<p class="sub">What I would choose, what I would choose it over, and why</p>
+<table class="stack"><thead><tr><th>Decision</th><th>Choice</th><th>Instead of</th><th>Why</th></tr></thead><tbody>
+<tr><td>Front end</td><td>One guided web app for everyone, with technical detail behind a switch</td><td>Separate portals for technical and business users</td><td>One source of truth, so both audiences talk about the same screen</td></tr>
+<tr><td>Entry</td><td>Claude connector, files, or link</td><td>GitHub link only</td><td>Meets people with whatever they have</td></tr>
+<tr><td>Claude access</td><td>A purpose-built Frontdoor MCP server: submit, status, comment, approve</td><td>A prompt that tells Claude to run a command</td><td>Sales staff work in Claude chat, not a terminal, and won't know the steps on their own. One connector covers the whole journey, and approval still needs the person's confirmation.</td></tr>
+<tr><td>Progress</td><td>Live progress, plus an email when done</td><td>A spinner, or results only by email</td><td>Seeing the work happen builds trust, and nobody has to wait on the page</td></tr>
+<tr><td>Source of truth</td><td>GitHub, with a small Frontdoor database</td><td>Frontdoor's own database</td><td>Developers change nothing, and nothing is lost if Frontdoor goes away</td></tr>
+<tr><td>Human review</td><td>A person on the owning team reviews every submission before it is published</td><td>Publishing automatically when checks pass</td><td>Human judgement matters more than speed. It is slower, but a person stays accountable for everything published.</td></tr>
+<tr><td>Fixes</td><td>The owning team makes fixes, and the submitter signs off on design changes</td><td>Sending it back to the submitter</td><td>Submitters aren't technical. They decide what it should do, and the team decides how.</td></tr>
+<tr><td>Role of AI</td><td>Advice only. Automated checks inform, and a person decides.</td><td>AI decides pass or fail</td><td>AI can be wrong, and code can contain text written to steer it</td></tr>
+<tr><td>AI reviewers</td><td>One interface, two or more reviewers</td><td>A single built-in vendor</td><td>The field moves fast, and agreement between reviewers needs at least two</td></tr>
+<tr><td>Untrusted code</td><td>Sealed sandboxes</td><td>Existing build servers</td><td>Build servers hold credentials</td></tr>
+<tr><td>Feedback</td><td>Frontdoor posts issues on behalf of guests</td><td>Buying GitHub seats for everyone</td><td>No cost, and feedback stays next to the code. Depends on local audit rules.</td></tr>
+<tr><td>Publishing</td><td>Publish only after the owning team approves, through the existing release process</td><td>Frontdoor publishing by itself</td><td>The release process already holds the credentials and the controls</td></tr>
+</tbody></table>
+</section>
+
+<section class="sheet" id="plan">
+<div class="run"><span><b>FRONTDOOR DESIGN | 07</b></span><span>Discussion draft</span></div>
+<p class="kicker">FRONTDOOR / DELIVERY</p>
+<h2>Plan and Open Questions</h2>
+<p class="sub">Small steps, each useful by itself</p>
+<div class="chev"><span>0. Discovery</span><span>1. Checks and human review, no AI</span><span>2. Claude connector and feedback</span><span>3. AI reviewers</span><span>4. Publishing</span><span class="end">5. Ranking the queue</span></div>
+
+<h3>Questions to answer first</h3>
+<table class="stack"><thead><tr><th>Question</th><th>Working assumption</th></tr></thead><tbody>
+<tr><td>Who are the first users, and which decisions should the scorecard support?</td><td>Sales and executive staff who build tools with Claude</td></tr>
+<tr><td>Do these users have GitHub accounts?</td><td>No</td></tr>
+<tr><td>Which client-information levels allow outside AI review?</td><td>"No" and "Internal only"</td></tr>
+<tr><td>Who on each owning team reviews submissions, and how quickly?</td><td>To be agreed with each team</td></tr>
+<tr><td>Which changes need the submitter's sign-off?</td><td>Anything that changes what people see or the results it gives</td></tr>
+<tr><td>Can a custom connector be made available in Claude for everyone?</td><td>Yes, to confirm with IT</td></tr>
+<tr><td>Which AI reviewers and code checks are already approved?</td><td>None yet</td></tr>
+<tr><td>What counts as "Works" and "Safe to share"?</td><td>To be agreed with engineering</td></tr>
+<tr><td>Where is software hosted, and who approves publishing?</td><td>The platform team</td></tr>
+</tbody></table>
+
+</section>
+
+<section class="sheet" id="phase2">
+<div class="run"><span><b>FRONTDOOR DESIGN | 08</b></span><span>Discussion draft</span></div>
+<p class="kicker">FRONTDOOR / PHASE 2</p>
+<h2>Phase 2</h2>
+<p class="sub">What comes once the core process is working, and a code sample</p>
+<div class="grid3">
+<div class="panel"><b>Automated release by type of project</b><p>Frontdoor recognises what was submitted, such as a single web page, a web app, a data notebook or a script, and picks a matching release recipe. Building, testing and hosting are set up the same way every time.</p><p class="tag">For submitters: faster publishing. For owning teams: less setup by hand. A person still approves every release.</p></div>
+<div class="panel"><b>Community voting</b><p>Colleagues vote for submissions they would use, with an optional reason. Votes help rank the owning team's queue alongside the check results, so popular ideas surface sooner.</p><p class="tag">One vote per person. Votes inform the queue; a person still decides.</p></div>
+<div class="panel"><b>Events calendar</b><p>One shared calendar of release dates and special events, such as showcases, review days and periods when nothing is released. Submitters see roughly when their tool will go live, and owning teams plan review time around it.</p><p class="tag">Published tools and events appear automatically.</p></div>
+</div>
+<h3 id="code">Code sample: one feature through the whole stack</h3>
+<p>Reviewing a submission and signing off a change, from the React screen down to PostgreSQL. It builds and runs on .NET 10, PostgreSQL 17, React 19 and TypeScript 5.9. The 71 .NET tests and 7 React tests pass, and the stack was run end to end against the Docker database. The full solution, with all its tests, is on GitHub at <a href="https://github.com/cunningorb/frontdoor">github.com/cunningorb/frontdoor</a>. The state machine is modelled on Adrián Bailador's <a href="https://dev.to/adrianbailador/state-machines-in-net-modelling-ubers-trip-lifecycle-with-ef-core-1ci1">trip lifecycle example</a>.</p>
+<p><b>Where it differs from Bailador's example, and why.</b> His table maps a status to the statuses it can reach. Here it maps a status and an action to the next status, because two actions can lead to the same status. A status-to-status table let a reviewer skip a pending sign-off by asking for changes; I found that while building the screen, and four test rows now cover it. His trip records who cancelled it but never checks who is acting. Here every action checks the person's role and team, only the submitter can sign off, and nobody can approve their own submission, because this process depends on a named person being accountable. A reviewer also has to name the commit they looked at, so nobody approves code that changed after they read it. When two people save at once his code retries; here the second person gets a conflict, because a reviewer should see what changed before deciding. Smaller fixes: the row version uses PostgreSQL's own <code>xmin</code> column (his example uses the SQL Server style with PostgreSQL), events are cleared once they have been sent, and there are tests, which his article doesn't include.</p>
+<h3>What happens when a reviewer clicks Approve</h3>
+<ol>
+<li><b>Screen.</b> The Approve button exists only because the API listed <code>approve</code> in <code>allowedActions</code>.</li>
+<li><b>Client.</b> It sends the commit on screen and the version it loaded, as <code>If-Match</code>.</li>
+<li><b>API.</b> It checks the body (400), the sign-in (401) and that a version was sent (428).</li>
+<li><b>Command.</b> It loads the row and compares versions. If someone changed it since, the answer is 409 and nothing happens.</li>
+<li><b>Domain.</b> <code>Approve</code> checks who is acting (403), the table (409) and the commit (409), then changes the status and raises an event.</li>
+<li><b>Database.</b> EF Core saves with <code>xmin</code> as the version. If two saves race, the second fails with 409.</li>
+<li><b>Back to the screen.</b> The new view and version come back together, so the page updates with no second request.</li>
+</ol>
+<h3>Database outline</h3>
+<table class="stack"><thead><tr><th>Table</th><th>Holds</th><th>State</th></tr></thead><tbody>
+<tr><td>submissions</td><td>One row per submission: its status, the commit under review, the pending sign-off and who approved what</td><td>Built (the migration below)</td></tr>
+<tr><td>outbox_messages</td><td>Events written in the same transaction as the change, then sent on to the audit log, email and GitHub by a worker</td><td>Outline</td></tr>
+<tr><td>sign_offs</td><td>Every sign-off question and answer, kept as history. Today only the pending one is held, on the submission.</td><td>Outline</td></tr>
+<tr><td>audit_log</td><td>Who did what, and where code was sent (page 04)</td><td>Outline</td></tr>
+<tr><td>guest_accounts, scoring_rules</td><td>Submitters without GitHub accounts, and how the queue is ranked (page 04)</td><td>Outline</td></tr>
+</tbody></table>
+<table class="stack"><thead><tr><th>Setup</th><th>Choice</th></tr></thead><tbody>
+<tr><td>Hosting</td><td>Managed PostgreSQL, such as Azure Database for PostgreSQL or Amazon RDS, for backups and point-in-time restore without running servers</td></tr>
+<tr><td>Logins</td><td><code>frontdoor_migrator</code> owns the tables and is used only by deploys. <code>frontdoor_app</code> reads and writes rows but can't delete them or change tables. Passwords come from the secret store.</td></tr>
+<tr><td>Migrations</td><td>EF Core migrations, applied by the deploy pipeline as the migrator before the new API version starts, never by the app at startup</td></tr>
+<tr><td>Locally</td><td><code>docker compose up</code> runs PostgreSQL with the same roles script, then <code>dotnet ef database update</code> applies the migrations</td></tr>
+<tr><td>In tests</td><td>A throwaway PostgreSQL per test run, set up with the same script and migrations</td></tr>
+</tbody></table>
+<h3>Three files from it</h3>
+<p>One submission, three layers: the C# class that holds its rules, the table it is saved to, and the screen a reviewer or submitter uses. The rest of the solution (transition table, API endpoints, database roles, the typed API client and all the tests) builds and passes alongside them but isn't shown here.</p>
+<p class="tag">Highlighted lines mark what is mocked or still an open question. The comments around them say what is missing.</p>
+<div class="stackp code">
+<div class="panel"><div class="ph"><div><b>1 · C#: the submission and its rules</b><p>src/Frontdoor.Domain/Submissions/Submission.cs. One method per action. Each asks <code>Begin</code>, which checks who is acting and then the transition table. <code>ActionsFor</code> gives the screen its buttons from the same rules.</p></div><button class="copy" type="button">Copy</button></div><pre>using static Frontdoor.Domain.Submissions.SubmissionStatus;
+
+namespace Frontdoor.Domain.Submissions;
+
+/// &lt;summary&gt;
+/// One submission and its lifecycle. Modelled on Bailador's Trip aggregate: a plain enum status,
+/// private setters, one method per move, a transition table and domain events. Hand-written,
+/// with no state-machine library.
+/// Bailador's Trip doesn't check who is acting; every method here does, through one rule list (WhyNot).
+/// &lt;/summary&gt;
+public sealed class Submission
+{
+    private readonly List&lt;SubmissionEvent&gt; _events = [];
+
+    public Guid Id { get; private set; }
+    public string Title { get; private set; } = "";
+    public string SubmitterId { get; private set; } = "";
+    public string OwningTeam { get; private set; } = "";
+    public SubmissionStatus Status { get; private set; }
+
+    /// &lt;summary&gt;The commit being checked and reviewed. Moves forward each time the owning team pushes a change.&lt;/summary&gt;
+    public string CurrentCommit { get; private set; } = "";
+
+    public string? ApprovedCommit { get; private set; }
+    public string? ApprovedBy { get; private set; }
+
+    /// &lt;summary&gt;The design change waiting for the submitter's OK, in plain words.&lt;/summary&gt;
+    public string? PendingSignOff { get; private set; }
+
+    /// &lt;summary&gt;
+    /// Concurrency token. On PostgreSQL it maps to the system column xmin, which changes on every
+    /// update, so two reviewers saving the same version can't both succeed. On SQL Server it would
+    /// be a byte[] rowversion column instead.
+    /// &lt;/summary&gt;
+    public uint Version { get; private set; }
+
+    public IReadOnlyList&lt;SubmissionEvent&gt; Events =&gt; _events;
+
+    private Submission() { } // For EF Core
+
+    public static Submission Create(Actor submitter, string title, string owningTeam, string commit)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(owningTeam);
+        ArgumentException.ThrowIfNullOrWhiteSpace(commit);
+        if (submitter.Role == ActorRole.System)
+            throw new SubmissionActionNotAllowedException(submitter, "submit", "only a person can submit");
+
+<span class="flag">        // MOCK: routing to an owning team is passed in by the caller. How a team is chosen for a</span>
+        // submission (by the submitter, by topic, or by a person triaging) is still open.
+        var s = new Submission
+        {
+            Id = Guid.CreateVersion7(), // Time-ordered, so new rows append to the index
+            Title = title.Trim(),
+            SubmitterId = submitter.Id,
+            OwningTeam = owningTeam,
+            CurrentCommit = commit,
+            Status = Submitted,
+        };
+        s._events.Add(new SubmissionReceived(s.Id, s.SubmitterId, owningTeam, commit));
+        return s;
+    }
+
+
+    // ---- Automated checks (Frontdoor itself) ----
+
+    public void StartChecks(Actor actor)
+    {
+        var next = Begin(actor, SubmissionAction.StartChecks);
+        Status = next;
+        _events.Add(new ChecksStarted(Id, CurrentCommit));
+    }
+
+    /// &lt;summary&gt;
+    /// Checks finished, whatever their results. A failed check doesn't block review: the results
+    /// are GitHub check runs on the scorecard, and the reviewer decides. Nothing is published
+    /// without a person (page 06).
+    /// &lt;/summary&gt;
+    public void FinishChecks(Actor actor)
+    {
+        var next = Begin(actor, SubmissionAction.FinishChecks);
+        Status = next;
+        _events.Add(new ReadyForReview(Id, OwningTeam));
+    }
+
+    // ---- Human review (owning team) ----
+
+    /// &lt;param name="reviewedCommit"&gt;The commit the reviewer actually looked at. Refused if a change has
+    /// landed since, so nobody approves code they never saw.&lt;/param&gt;
+    public void Approve(Actor reviewer, string reviewedCommit)
+    {
+        var next = Begin(reviewer, SubmissionAction.Approve);
+        if (reviewedCommit != CurrentCommit)
+            throw new StaleCommitException(reviewedCommit, CurrentCommit);
+
+        ApprovedCommit = CurrentCommit;
+        ApprovedBy = reviewer.Id;
+        Status = next;
+        _events.Add(new SubmissionApproved(Id, reviewer.Id, CurrentCommit));
+    }
+
+    public void RequestChanges(Actor reviewer, string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        var next = Begin(reviewer, SubmissionAction.RequestChanges);
+        Status = next;
+        _events.Add(new ChangesRequested(Id, reviewer.Id, reason));
+    }
+
+    /// &lt;summary&gt;
+    /// The owning team wants to change how it looks or what it does, and needs the submitter's OK first.
+    /// &lt;/summary&gt;
+    /// &lt;remarks&gt;
+    /// Takes the reviewer as well as the change, so it can check who is asking.
+<span class="flag">    /// OPEN QUESTION: one pending sign-off pauses all other work. Allowing several at once, or working on</span>
+    /// other things while waiting, would need a list of sign-offs instead of one field.
+    /// &lt;/remarks&gt;
+    public void RequestSignOff(Actor reviewer, string change)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(change);
+        var next = Begin(reviewer, SubmissionAction.RequestSignOff);
+        PendingSignOff = change;
+        Status = next;
+        _events.Add(new SignOffRequested(Id, reviewer.Id, SubmitterId, change));
+    }
+
+    /// &lt;summary&gt;
+    /// The submitter answers. Both answers go back to the owning team: if they said no, the team
+    /// finds another way. Nothing goes back to the submitter to fix.
+    /// &lt;/summary&gt;
+    /// &lt;remarks&gt;Through Claude, the MCP server's approve tool calls this only after the person has
+    /// seen the change and confirmed it.&lt;/remarks&gt;
+    public void RecordSignOff(Actor submitter, bool agreed, string? comment = null)
+    {
+        var next = Begin(submitter, SubmissionAction.RecordSignOff);
+        var change = PendingSignOff ?? throw BrokenRow("is awaiting sign-off but has no pending change");
+        PendingSignOff = null;
+        Status = next;
+        _events.Add(new SignOffRecorded(Id, submitter.Id, change, agreed, comment));
+    }
+
+    /// &lt;summary&gt;The owning team pushed a change. The new commit goes back through the checks.&lt;/summary&gt;
+    public void PushChange(Actor reviewer, string newCommit)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(newCommit);
+        var next = Begin(reviewer, SubmissionAction.PushChange);
+        CurrentCommit = newCommit;
+        Status = next;
+        _events.Add(new ChangePushed(Id, reviewer.Id, newCommit));
+    }
+
+    public void Decline(Actor reviewer, string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        var next = Begin(reviewer, SubmissionAction.Decline);
+        Status = next;
+        _events.Add(new SubmissionDeclined(Id, reviewer.Id, reason));
+    }
+
+    // ---- Release ----
+
+    /// &lt;remarks&gt;
+<span class="flag">    /// OPEN QUESTION: who calls this, a reviewer clicking Publish or the release pipeline reporting</span>
+    /// success? Both are allowed for now. Publishing itself happens in the existing release process
+    /// (page 06); this only records that it happened.
+    /// &lt;/remarks&gt;
+    public void Publish(Actor actor)
+    {
+        var next = Begin(actor, SubmissionAction.Publish);
+        var commit = ApprovedCommit ?? throw BrokenRow("is approved but has no approved commit");
+        Status = next;
+        _events.Add(new SubmissionPublished(Id, actor.Id, commit));
+    }
+
+    // ---- Submitter ----
+
+    public void Withdraw(Actor submitter)
+    {
+        var next = Begin(submitter, SubmissionAction.Withdraw);
+        PendingSignOff = null;
+        Status = next;
+        _events.Add(new SubmissionWithdrawn(Id, submitter.Id));
+    }
+
+    // ---- What a person may see and do ----
+
+    /// &lt;summary&gt;The actions this person may take now. The API sends these to the React app as its
+    /// buttons, so the screen and the methods above can never disagree.&lt;/summary&gt;
+    public IReadOnlyList&lt;SubmissionAction&gt; ActionsFor(Actor actor) =&gt;
+        SubmissionTransitions.ActionsFrom(Status).Where(a =&gt; WhyNot(actor, a) is null).Order().ToList();
+
+    /// &lt;summary&gt;The submitter and the owning team can see a submission. To anyone else it doesn't exist.&lt;/summary&gt;
+    public bool IsVisibleTo(Actor actor) =&gt;
+        actor.Role == ActorRole.System || actor.Id == SubmitterId || IsOwningTeam(actor);
+
+    /// &lt;summary&gt;Hands over the events raised since the last call and clears them, so a retry can't
+    /// send them twice. Bailador's example publishes events but never clears the list.&lt;/summary&gt;
+    public IReadOnlyList&lt;SubmissionEvent&gt; DequeueEvents()
+    {
+        var raised = _events.ToList();
+        _events.Clear();
+        return raised;
+    }
+
+    // ---- Rules ----
+
+    /// &lt;summary&gt;
+    /// Every move starts here: who is acting, then whether the action is possible from this status.
+    /// Returns the status to move to, and changes nothing, so a refused move leaves the submission
+    /// untouched. Who is checked first, so someone with no business on a submission learns nothing
+    /// about where it is.
+    /// &lt;/summary&gt;
+    private SubmissionStatus Begin(Actor actor, SubmissionAction action)
+    {
+        if (WhyNot(actor, action) is { } reason)
+            throw new SubmissionActionNotAllowedException(actor, action, reason);
+        return SubmissionTransitions.Next(Status, action);
+    }
+
+    /// &lt;summary&gt;The one place that says who may take each action. Null means they may.&lt;/summary&gt;
+    private string? WhyNot(Actor actor, SubmissionAction action) =&gt; action switch
+    {
+        SubmissionAction.StartChecks or SubmissionAction.FinishChecks =&gt;
+            actor.Role == ActorRole.System ? null : "only Frontdoor does this",
+        SubmissionAction.Approve =&gt;
+            NotOwningTeam(actor) ?? (actor.Id == SubmitterId ? "nobody approves their own submission" : null),
+        SubmissionAction.RequestChanges or SubmissionAction.RequestSignOff
+            or SubmissionAction.PushChange or SubmissionAction.Decline =&gt;
+            NotOwningTeam(actor),
+        SubmissionAction.Publish =&gt;
+            actor.Role == ActorRole.System ? null : NotOwningTeam(actor),
+        SubmissionAction.RecordSignOff or SubmissionAction.Withdraw =&gt;
+            actor.Id == SubmitterId ? null : "only the person who submitted it can do this",
+        _ =&gt; throw new ArgumentOutOfRangeException(nameof(action), action, null),
+    };
+
+    private bool IsOwningTeam(Actor actor) =&gt; actor.Role == ActorRole.Reviewer &amp;&amp; actor.Team == OwningTeam;
+
+    private string? NotOwningTeam(Actor actor) =&gt;
+        actor.Role != ActorRole.Reviewer ? "only the owning team can do this"
+        : actor.Team != OwningTeam ? $"this belongs to {OwningTeam}"
+        : null;
+
+    /// &lt;summary&gt;
+    /// For a row that breaks a rule the methods always keep, such as an approved submission with no
+    /// approved commit. Only a hand edit or a bad migration can cause one. A plain
+    /// InvalidOperationException, not one of the domain exceptions, so the API reports a 500 and
+    /// the error log points straight at the row, instead of a null turning up later in an event.
+    /// &lt;/summary&gt;
+    private InvalidOperationException BrokenRow(string problem) =&gt;
+        new($"Submission {Id} {problem}. The stored row is inconsistent; fix the data before retrying.");
+}</pre></div>
+<div class="panel"><div class="ph"><div><b>2 · SQL: the table it is saved to</b><p>db/initial.sql, the first migration, generated by <code>dotnet ef migrations script</code> from the C# above. Deploys apply the migration itself as <code>frontdoor_migrator</code>. The row version is PostgreSQL's built-in <code>xmin</code>, so it needs no column of its own.</p></div><button class="copy" type="button">Copy</button></div><pre>CREATE TABLE IF NOT EXISTS __ef_migrations_history (
+    migration_id character varying(150) NOT NULL,
+    product_version character varying(32) NOT NULL,
+    CONSTRAINT pk___ef_migrations_history PRIMARY KEY (migration_id)
+);
+
+START TRANSACTION;
+CREATE TABLE submissions (
+    id uuid NOT NULL,
+    title character varying(200) NOT NULL,
+    submitter_id character varying(320) NOT NULL,
+    owning_team character varying(100) NOT NULL,
+    status character varying(32) NOT NULL,
+    current_commit character varying(64) NOT NULL,
+    approved_commit character varying(64),
+    approved_by character varying(320),
+    pending_sign_off character varying(2000),
+    CONSTRAINT pk_submissions PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_submissions_owning_team_status ON submissions (owning_team, status);
+
+CREATE INDEX ix_submissions_submitter_id ON submissions (submitter_id);
+
+INSERT INTO __ef_migrations_history (migration_id, product_version)
+VALUES ('20261208153602_Initial', '10.0.15');
+
+COMMIT;</pre></div>
+<div class="panel"><div class="ph"><div><b>3 · TypeScript: the screen that shows it</b><p>web/src/submissions/SubmissionPanel.tsx. A control for each action the API lists in <code>allowedActions</code>, so the screen has no rules of its own. Errors come back in plain words, and field errors appear under the box that sent them.</p></div><button class="copy" type="button">Copy</button></div><pre>import { useId, useState, type FormEvent } from 'react'
+import { ApiFailure, type ApiError, type ScreenAction, type Step } from '../api/client'
+import { problemWords, statusWords } from './plainWords'
+import { useSubmission } from './useSubmission'
+
+/**
+ * One submission, for whoever is looking: the submitter sees sign-off and withdraw, a reviewer sees
+ * review actions. The component never decides who may do what. It shows a control for each action
+ * in allowedActions, which the server works out from the same rules that enforce them.
+ */
+export function SubmissionPanel({ id }: { id: string }) {
+  const { query, mutation } = useSubmission(id)
+
+  if (query.isPending) return &lt;p role="status"&gt;Loading…&lt;/p&gt;
+  if (query.isError) return &lt;p role="alert"&gt;{problemWords(errorOf(query.error))}&lt;/p&gt;
+
+  const submission = query.data.data
+  const can = (action: ScreenAction) =&gt; submission.allowedActions.includes(action)
+  const run = (step: Step) =&gt; mutation.mutate(step)
+  const busy = mutation.isPending
+
+  // Field errors belong to the form that sent them, so two forms that both send "reason" don't share one.
+  const failure = mutation.error ? errorOf(mutation.error) : null
+  const fieldErrorFor = (action: ScreenAction, field: string) =&gt;
+    failure?.kind === 'invalid' &amp;&amp; mutation.variables?.action === action ? failure.fields[field]?.[0] : undefined
+
+  return (
+    &lt;section aria-labelledby="submission-title"&gt;
+      &lt;h1 id="submission-title"&gt;{submission.title}&lt;/h1&gt;
+      &lt;p&gt;{statusWords[submission.status]}&lt;/p&gt;
+      {failure &amp;&amp; &lt;p role="alert"&gt;{problemWords(failure)}&lt;/p&gt;}
+
+      {can('recordSignOff') &amp;&amp; submission.pendingSignOff &amp;&amp; (
+        &lt;SignOff
+          change={submission.pendingSignOff}
+          busy={busy}
+          error={fieldErrorFor('recordSignOff', 'comment')}
+          onAnswer={(agreed, comment) =&gt; run({ action: 'recordSignOff', body: { agreed, comment } })}
+        /&gt;
+      )}
+
+      &lt;div className="actions"&gt;
+        {can('approve') &amp;&amp; (
+          // Sends the commit on screen, so an approval always names the code the reviewer saw.
+          &lt;button disabled={busy} onClick={() =&gt; run({ action: 'approve', body: { reviewedCommit: submission.currentCommit } })}&gt;
+            Approve
+          &lt;/button&gt;
+        )}
+        {can('publish') &amp;&amp; (
+          &lt;button disabled={busy} onClick={() =&gt; run({ action: 'publish' })}&gt;
+            Mark as published
+          &lt;/button&gt;
+        )}
+        {can('withdraw') &amp;&amp; (
+          &lt;button disabled={busy} onClick={() =&gt; run({ action: 'withdraw' })}&gt;
+            Withdraw my submission
+          &lt;/button&gt;
+        )}
+      &lt;/div&gt;
+
+      {can('requestChanges') &amp;&amp; (
+        &lt;TextAction
+          label="What needs to change?"
+          button="Ask for changes"
+          busy={busy}
+          error={fieldErrorFor('requestChanges', 'reason')}
+          onSubmit={(reason) =&gt; run({ action: 'requestChanges', body: { reason } })}
+        /&gt;
+      )}
+      {can('requestSignOff') &amp;&amp; (
+        &lt;TextAction
+          label="What change needs the submitter's OK? Describe it in plain words."
+          button="Ask for sign-off"
+          busy={busy}
+          error={fieldErrorFor('requestSignOff', 'change')}
+          onSubmit={(change) =&gt; run({ action: 'requestSignOff', body: { change } })}
+        /&gt;
+      )}
+      {can('decline') &amp;&amp; (
+        &lt;TextAction
+          label="Why isn't this going ahead?"
+          button="Decline"
+          busy={busy}
+          error={fieldErrorFor('decline', 'reason')}
+          onSubmit={(reason) =&gt; run({ action: 'decline', body: { reason } })}
+        /&gt;
+      )}
+    &lt;/section&gt;
+  )
+}
+
+function SignOff(props: {
+  change: string
+  busy: boolean
+  error?: string
+  onAnswer: (agreed: boolean, comment: string | null) =&gt; void
+}) {
+  const [comment, setComment] = useState('')
+  const commentId = useId()
+  const answer = (agreed: boolean) =&gt; props.onAnswer(agreed, comment.trim() || null)
+
+  return (
+    &lt;div className="sign-off"&gt;
+      &lt;h2&gt;The owning team wants to make this change&lt;/h2&gt;
+      &lt;blockquote&gt;{props.change}&lt;/blockquote&gt;
+      &lt;label htmlFor={commentId}&gt;Anything to add? (optional)&lt;/label&gt;
+      &lt;textarea id={commentId} value={comment} onChange={(e) =&gt; setComment(e.target.value)} /&gt;
+      {props.error &amp;&amp; &lt;p className="field-error"&gt;{props.error}&lt;/p&gt;}
+      &lt;button disabled={props.busy} onClick={() =&gt; answer(true)}&gt;
+        Approve change
+      &lt;/button&gt;
+      &lt;button disabled={props.busy} onClick={() =&gt; answer(false)}&gt;
+        Say no
+      &lt;/button&gt;
+    &lt;/div&gt;
+  )
+}
+
+/** A required text box and a button, for actions that need a reason or a description. */
+function TextAction(props: {
+  label: string
+  button: string
+  busy: boolean
+  error?: string
+  onSubmit: (text: string) =&gt; void
+}) {
+  const [text, setText] = useState('')
+  const fieldId = useId()
+  const errorId = useId()
+
+  const submit = (e: FormEvent) =&gt; {
+    e.preventDefault()
+    props.onSubmit(text.trim())
+  }
+
+  return (
+    &lt;form onSubmit={submit}&gt;
+      &lt;label htmlFor={fieldId}&gt;{props.label}&lt;/label&gt;
+      &lt;textarea
+        id={fieldId}
+        value={text}
+        onChange={(e) =&gt; setText(e.target.value)}
+        aria-invalid={props.error ? true : undefined}
+        aria-describedby={props.error ? errorId : undefined}
+      /&gt;
+      {props.error &amp;&amp; (
+        &lt;p id={errorId} className="field-error"&gt;
+          {props.error}
+        &lt;/p&gt;
+      )}
+      {/* Blank is caught here for speed; the API checks again, because Claude and scripts call it too. */}
+      &lt;button type="submit" disabled={props.busy || text.trim() === ''}&gt;
+        {props.button}
+      &lt;/button&gt;
+    &lt;/form&gt;
+  )
+}
+
+function errorOf(error: unknown): ApiError {
+  return error instanceof ApiFailure ? error.error : { kind: 'server' }
+}</pre></div>
+</div>
+<p class="foot">Frontdoor design packet | Discussion draft | December 2026 | Micah Mangin</p>
+</section>
+
+</main>
+<script>{for(const b of document.querySelectorAll('.copy')){b.addEventListener('click',async()=>{const t=b.closest('.panel').querySelector('pre').textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){b.textContent='Copy failed'}setTimeout(()=>{b.textContent='Copy'},1600)})}}</script>
+</body>
+</html>
